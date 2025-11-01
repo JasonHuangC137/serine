@@ -1,22 +1,20 @@
 {
-  "name": "serine",
-  "version": "1.0.0",
-  "description": "meditation app demo",
-  "main": "index.js",
+  "name": "my-monorepo",
+  "private": true,
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev:up": "docker compose -f docker-compose.dev.yml up --build",
+    "dev:down": "docker compose -f docker-compose.dev.yml down -v",
+    "prisma:generate": "prisma generate --schema=infra/prisma/schema.prisma",
+    "prisma:migrate": "prisma migrate dev --schema=infra/prisma/schema.prisma --name init",
+    "prisma:seed": "ts-node infra/prisma/seed.ts",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/JasonHuangC137/serine.git"
-  },
-  "author": "",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/JasonHuangC137/serine/issues"
-  },
-  "homepage": "https://github.com/JasonHuangC137/serine#readme",
-  "dependencies": {
-    "pnpm": "^10.18.3"
+  "devDependencies": {
+    "turbo": "^2.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.6.0",
+    "prisma": "^5.20.0"
   }
 }
