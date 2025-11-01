@@ -36,13 +36,28 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: tododb
       DB_PORT: 5432
-    ports:
-      - "3000:3000"
+    # 移除对外暴露的 3000 端口，因为它现在由 Nginx 代理
+    # ports:
+    #   - "3000:3000"
       
     # 【关键更新】：条件依赖 - 只有 db 服务健康时才启动 backend
     depends_on:
       db:
         condition: service_healthy
+        
+  # --- 3. Nginx 反向代理服务 (新增) ---
+  nginx:
+    image: nginx:stable-alpine
+    container_name: todo_nginx
+    ports:
+      # 对外暴露 80 端口，作为应用程序的唯一入口
+      - "80:80" 
+    volumes:
+      # 挂载自定义的 nginx.conf 文件
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro 
+    depends_on:
+      # 确保后端服务启动后，Nginx 才开始代理
+      - backend
 
 volumes:
   todo-data:
