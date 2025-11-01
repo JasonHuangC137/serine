@@ -1,0 +1,21 @@
+# 使用 Node.js LTS 镜像作为基础
+FROM node:20-alpine
+
+# 设置工作目录
+WORKDIR app
+
+# 复制 package.json 和 package-lock.json (或 pnpm-lock.yaml)
+# 这样可以利用 Docker 缓存，只有依赖更改时才会重新安装
+COPY package.json .
+
+# 安装依赖
+RUN npm install
+
+# 复制应用程序的其余代码
+COPY server.js .
+
+# 暴露后端服务端口
+EXPOSE 3000
+
+# 启动应用
+CMD ["npm", "start"]

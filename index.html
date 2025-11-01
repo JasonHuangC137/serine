@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Docker Todo List App</title>
+    <!-- 引入 Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f7fafc;
+        }
+        .task-item:nth-child(odd) {
+            background-color: #f0f4f8;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 sm:p-8 flex justify-center">
+    <div class="w-full max-w-xl bg-white shadow-xl rounded-2xl p-6 md:p-8">
+        <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">
+            🚀 Docker To-Do 清单
+        </h1>
+        
+        <!-- 任务添加区 -->
+        <div class="space-y-4 mb-8">
+            <div class="flex flex-col sm:flex-row gap-3">
+                <input type="text" id="task-input" placeholder="手动输入新任务..." 
+                       class="flex-grow p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                <button id="add-manual-btn" 
+                        class="w-full sm:w-auto p-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 transition duration-150 shadow-md">
+                    + 手动添加
+                </button>
+            </div>
+            
+            <button id="add-random-btn" 
+                    class="w-full p-3 bg-green-500 text-white font-semibold rounded-lg hover:bg-green-600 transition duration-150 shadow-md">
+                ✨ 添加一个随机任务
+            </button>
+        </div>
+
+        <!-- 任务列表区 -->
+        <div class="bg-gray-100 p-4 rounded-xl shadow-inner">
+            <h2 class="text-xl font-semibold text-gray-700 mb-4 border-b pb-2">待办事项</h2>
+            <div id="task-list" class="space-y-2">
+                <!-- Tasks will be injected here -->
+                <p id="loading-indicator" class="text-center text-gray-500">
+                    正在加载任务...
+                </p>
+            </div>
+        </div>
+
+        <!-- 消息提示区 -->
+        <div id="message-box" class="mt-6 p-3 rounded-lg text-sm hidden" role="alert"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:3000/api/tasks'; // 默认访问主机端口 3000
+        const taskInput = document.getElementById('task-input');
+        const taskList = document.getElementById('task-list');
+        const addManualBtn = document.getElementById('add-manual-btn');
+        const addRandomBtn = document.getElementById('add-random-btn');
+        const messageBox = document.getElementById('message-box');
+
+        // --- 辅助函数：显示消息 ---
+        function showMessage(message, type = 'success') {
+            messageBox.textContent = message;
+            messageBox.className = 'mt-6 p-3 rounded-lg text-sm';
+            messageBox.classList.remove('hidden');
+            
+            if (type === 'success') {
+                messageBox.classList.add('bg-green-100', 'text-green-800');
+            } else if (type === 'error') {
+                messageBox.classList.add('bg-red-100', 'text-red-800');
+            }
+            
+            setTimeout(() => {
+                messageBox.classList.add('hidden');
+            }, 3000);
+        }
+
+        // --- 渲染任务列表 ---
+        function renderTasks(tasks) {
+            taskList.innerHTML = '';
+            if (tasks.length === 0) {
+                taskList.innerHTML = '<p class="text-center text-gray-500 py-4">目前没有待办事项！</p>';
+                return;
+            }
+
+            tasks.forEach(task => {
+                const item = document.createElement('div');
+                item.className = 'task-item flex items-center justify-between p-3 rounded-lg border border-gray-200 transition duration-100 hover:shadow-sm';
+                item.dataset.id = task.id;
+
+                const description = document.createElement('span');
+                description.className = 'text-gray-700 break-words flex-grow mr-4';
+                description.textContent = task.description;
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'ml-auto text-red-500 hover:text-red-700 font-medium p-2 rounded-full transition duration-150';
+                deleteBtn.innerHTML = '🗑️'; // 使用 Emoji 作为删除图标
+                deleteBtn.onclick = () => deleteTask(task.id);
+
+                item.appendChild(description);
+                item.appendChild(deleteBtn);
+                taskList.appendChild(item);
+            });
+        }
+
+        // --- 核心功能：获取任务 ---
+        async function fetchTasks() {
+            document.getElementById('loading-indicator')?.remove();
+            taskList.innerHTML = '<p id="loading-indicator" class="text-center text-gray-500">正在加载任务...</p>';
+            try {
+                const response = await fetch(API_BASE_URL);
+                if (!response.ok) throw new Error('Failed to fetch tasks');
+                const tasks = await response.json();
+                renderTasks(tasks);
+            } catch (error) {
+                console.error('Fetch error:', error);
+                taskList.innerHTML = '<p class="text-center text-red-500 py-4">连接后端失败，请检查 Docker Compose 状态。</p>';
+                showMessage('无法连接到后端服务。', 'error');
+            }
+        }
+
+        // --- 核心功能：删除任务 ---
+        async function deleteTask(id) {
+            if (!confirm('确定要删除此任务吗？')) return; // 简易确认
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/${id}`, {
+                    method: 'DELETE',
+                });
+
+                if (!response.ok) throw new Error('Failed to delete task');
+                
+                const result = await response.json();
+                showMessage(`任务 "${result.id}" 已删除！`);
+                fetchTasks(); // 刷新列表
+            } catch (error) {
+                console.error('Delete error:', error);
+                showMessage('删除任务失败。', 'error');
+            }
+        }
+
+        // --- 核心功能：添加任务 (手动/随机) ---
+        async function addTask(description, isRandom = false) {
+            if (!isRandom && !description.trim()) {
+                showMessage('任务内容不能为空。', 'error');
+                return;
+            }
+            
+            const payload = {
+                description: description,
+                isRandom: isRandom
+            };
+
+            try {
+                const response = await fetch(API_BASE_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error('Failed to add task');
+                
+                const newTask = await response.json();
+                showMessage(`任务 "${newTask.description}" 添加成功！`);
+                taskInput.value = ''; // 清空输入框
+                fetchTasks(); // 刷新列表
+            } catch (error) {
+                console.error('Add error:', error);
+                showMessage('添加任务失败。', 'error');
+            }
+        }
+
+        // --- 事件监听器 ---
+        addManualBtn.addEventListener('click', () => {
+            addTask(taskInput.value, false);
+        });
+
+        addRandomBtn.addEventListener('click', () => {
+            addTask('', true);
+        });
+
+        // 页面加载完成后立即获取任务
+        document.addEventListener('DOMContentLoaded', fetchTasks);
+    </script>
+</body>
+</html>
