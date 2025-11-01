@@ -2,10 +2,9 @@
 FROM node:20-alpine
 
 # 设置工作目录
-WORKDIR app
+WORKDIR /app
 
 # 复制 package.json 和 package-lock.json (或 pnpm-lock.yaml)
-# 这样可以利用 Docker 缓存，只有依赖更改时才会重新安装
 COPY package.json .
 
 # 安装依赖
@@ -13,6 +12,8 @@ RUN npm install
 
 # 复制应用程序的其余代码
 COPY server.js .
+# 新增：复制前端 HTML 文件
+COPY index.html . 
 
 # 暴露后端服务端口
 EXPOSE 3000

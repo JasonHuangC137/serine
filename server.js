@@ -1,16 +1,16 @@
 const express = require('express');
 const { Pool } = require('pg');
+const path = require('path');
 const app = express();
 const port = 3000;
 
-// --- 数据库连接配置 (从环境变量中读取，适配 Docker Compose 或 EC2 环境) ---
+// --- 数据库连接配置 ---
 const pool = new Pool({
   host: process.env.DB_HOST || 'localhost',
   user: process.env.POSTGRES_USER || 'user',
   password: process.env.POSTGRES_PASSWORD || 'password',
   database: process.env.POSTGRES_DB || 'tododb',
   port: process.env.DB_PORT || 5432,
-  // 增加连接池限制，避免过多连接
   max: 10,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
@@ -18,33 +18,42 @@ const pool = new Pool({
 
 // 随机任务列表
 const randomTasks = [
-    "学习 Docker Compose 的进阶用法",
-    "配置 AWS EC2 安全组和 VPC",
+    "學習 Docker Compose 的進階用法",
+    "配置 AWS EC2 安全組和 VPC",
     "查看 Express.js 的最新更新",
-    "写一份简单的前端 README 文件",
-    "备份所有的重要数据",
-    "思考下一个项目的创意",
-    "给同事发送友好的问候邮件"
+    "寫一份簡單的前端 README 文件",
+    "備份所有的重要數據",
+    "思考下一個項目的創意",
+    "給同事發送友好的問候郵件"
 ];
 
-// --- 中间件 ---
+// --- 中間件 ---
 app.use(express.json());
 
-// 允许 CORS 跨域请求（在本地或 EC2 上运行前端时需要）
+// 允許 CORS 跨域請求
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*'); // 实际生产环境应限制来源
+  res.setHeader('Access-Control-Allow-Origin', '*'); 
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   next();
 });
 
-// --- 数据库初始化和连接测试 ---
+// --- API 路由：提供靜態 HTML 文件 (要求二) ---
+// 當用戶訪問根路徑 '/' 時，返回 index.html
+app.get('/', (req, res) => {
+  // path.join(__dirname, 'index.html') 指向容器 /app 目录下的 index.html
+  res.sendFile(path.join(__dirname, 'index.html')); 
+});
+
+
+// --- 數據庫初始化和連接測試 (要求一：移除內部重試邏輯) ---
+// 此函數只運行一次，因為 Docker Compose 已經確保 DB 是 healthy 的
 async function initDb() {
   console.log('Attempting to connect to the database...');
   let client;
   try {
     client = await pool.connect();
-    // 创建 tasks 表（如果不存在）
+    // 創建 tasks 表（如果不存在）
     await client.query(`
       CREATE TABLE IF NOT EXISTS tasks (
         id SERIAL PRIMARY KEY,
@@ -54,9 +63,10 @@ async function initDb() {
     `);
     console.log('Database connected and tasks table initialized successfully.');
   } catch (err) {
-    console.error('Failed to initialize database. Retrying in 5 seconds...', err.message);
-    // 如果连接失败，等待 5 秒后重试
-    setTimeout(initDb, 5000);
+    // 如果連接失敗 (此時極少發生，除非配置錯誤)，則直接拋出錯誤，讓容器退出。
+    // Docker Compose 的 restart 策略會處理後續重試。
+    console.error('FATAL: Database connection failed after waiting for health check.', err.message);
+    process.exit(1); // 讓容器退出，等待 Docker Compose 重啟
     return;
   } finally {
     if (client) client.release();
@@ -65,10 +75,9 @@ async function initDb() {
 
 // --- API 路由 ---
 
-// 1. 获取所有任务 (Read Task)
+// 1. 獲取所有任務 (Read Task)
 app.get('/api/tasks', async (req, res) => {
   try {
-    // 按照创建时间降序排列
     const result = await pool.query('SELECT id, description FROM tasks ORDER BY created_at DESC');
     res.json(result.rows);
   } catch (err) {
@@ -77,7 +86,7 @@ app.get('/api/tasks', async (req, res) => {
   }
 });
 
-// 2. 添加任务 (Manual/Random Add Task)
+// 2. 添加任務 (Manual/Random Add Task)
 app.post('/api/tasks', async (req, res) => {
   let { description, isRandom } = req.body;
   
@@ -101,7 +110,7 @@ app.post('/api/tasks', async (req, res) => {
   }
 });
 
-// 3. 删除任务 (Delete Task)
+// 3. 刪除任務 (Delete Task)
 app.delete('/api/tasks/:id', async (req, res) => {
   const { id } = req.params;
   try {
@@ -116,7 +125,8 @@ app.delete('/api/tasks/:id', async (req, res) => {
   }
 });
 
-// --- 启动服务器 ---
+// --- 啟動服務器 ---
+// 在 Docker Compose 確保 DB 健康後，再執行初始化和啟動 Express
 initDb().then(() => {
     app.listen(port, () => {
       console.log(`Express Todo Backend running on http://localhost:${port}`);

@@ -7,16 +7,21 @@ services:
     container_name: todo_db
     restart: always
     environment:
-      # **注意：生产环境中，请将这些值替换为您的实际 RDS 凭证**
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
       POSTGRES_DB: tododb
     volumes:
-      # 持久化数据
       - todo-data:/var/lib/postgresql/data
     ports:
-      # 可选：将容器端口映射到主机，方便本地调试
-      - "5432:5432"
+      - "55432:5432" # 使用 55432 避免端口冲突
+    
+    # 【关键更新】：PostgreSQL 健康检查
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d tododb"]
+      interval: 5s # 每 5 秒检查一次
+      timeout: 5s  # 每次检查超时时间
+      retries: 5   # 失败 5 次后标记为 unhealthy
+      start_period: 10s # 容器启动后等待 10 秒开始检查
 
   # --- 2. Express Backend Service ---
   backend:
@@ -26,17 +31,18 @@ services:
     container_name: todo_backend
     restart: always
     environment:
-      # 传递数据库连接信息给 server.js
-      DB_HOST: db # 在 Docker 网络中，服务名即为 hostname
+      DB_HOST: db 
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
       POSTGRES_DB: tododb
       DB_PORT: 5432
     ports:
-      # 映射后端端口，前端将通过主机端口 3000 访问
       - "3000:3000"
+      
+    # 【关键更新】：条件依赖 - 只有 db 服务健康时才启动 backend
     depends_on:
-      - db # 确保数据库在后端启动前启动
+      db:
+        condition: service_healthy
 
 volumes:
   todo-data:
