@@ -1,13 +1,15 @@
 {
   "name": "docker-todo-backend",
   "version": "1.0.0",
-  "description": "Simple Express backend for To-Do list with PostgreSQL",
+  "description": "Simple Express backend for To-Do list with SQLite/PostgreSQL",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "dev": "node server.js"
   },
   "dependencies": {
     "express": "^4.19.2",
+    "sqlite3": "^5.1.6",
     "pg": "^8.12.0"
   }
 }

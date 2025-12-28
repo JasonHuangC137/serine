@@ -1,0 +1,31 @@
+version: '3.8'
+
+services:
+  # --- Express Backend Service with RDS ---
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: todo_backend_rds
+    restart: always
+    environment:
+      DB_TYPE: postgres
+      DB_HOST: ${RDS_ENDPOINT}
+      POSTGRES_USER: ${RDS_USERNAME}
+      POSTGRES_PASSWORD: ${RDS_PASSWORD}
+      POSTGRES_DB: ${RDS_DATABASE}
+      DB_PORT: ${RDS_PORT:-5432}
+      PORT: 3000
+    ports:
+      - "3000:3000"
+      
+  # --- Nginx 反向代理服務 (可選) ---
+  nginx:
+    image: nginx:stable-alpine
+    container_name: todo_nginx_rds
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro 
+    depends_on:
+      - backend
